@@ -19,8 +19,8 @@ MoEFI 是面向多模态遥感影像分类的 PyTorch 实验项目，结合高�
 L = λ_contra × (L_InfoNCE(view1) + L_InfoNCE(view2) + L_NT-Xent(fused_view1, fused_view2))
     + λ_super × L_CE
 ```
-
-其中，融合特征对比项将各单模态投影作为额外负样本；默认 `λ_contra=0.1`、`λ_super=1.0`。正交损失和 KL 蒸馏在当前训练函数中均置为 0。
+<!-- 
+其中，融合特征对比项将各单模态投影作为额外负样本；默认 `λ_contra=0.1`、`λ_super=1.0`。正交损失和 KL 蒸馏在当前训练函数中均置为 0。 -->
 
 ![MoEFI 整体框架：双分支编码、稀疏专家路由、模态对齐与感知，以及监督分类](visulization/framework.png)
 
@@ -57,7 +57,7 @@ MoEFI/
 pip install numpy scipy scikit-learn matplotlib spectral rasterio pillow thop jupyterlab
 ```
 
-当前训练函数直接调用 `.cuda()`，训练需要 CUDA GPU。Notebook 默认指定物理 GPU `1`，单卡机器需将首个单元格中的 GPU 列表改为 `[0]`，并在导入项目模块和 PyTorch **之前**设置 `CUDA_VISIBLE_DEVICES`。
+<!-- 当前训练函数直接调用 `.cuda()`，训练需要 CUDA GPU。Notebook 默认指定物理 GPU `1`，单卡机器需将首个单元格中的 GPU 列表改为 `[0]`，并在导入项目模块和 PyTorch **之前**设置 `CUDA_VISIBLE_DEVICES`。 -->
 
 <!-- 由于本地 DINOv3 代码包含 `from dinov3...` 的导入，从项目根目录启动时，将 `models/` 加入模块搜索路径，避免依赖原作者机器上的绝对路径：
 
@@ -66,7 +66,7 @@ cd /home/icclab/Documents/lqw/MoEFI
 PYTHONPATH="$PWD/models${PYTHONPATH:+:$PYTHONPATH}" jupyter lab
 ``` -->
 
-当前双模态数据管线支持以下数据集。文件名和 MAT 变量名以 `loadData/data_reader.py` 为准；数据需自行准备。
+当前双模态数据管线支持以下数据集，可从 [Google Drive 下载数据](https://drive.google.com/drive/folders/1imjiGsfdOm-9G8RXm0HyVYaUV2ty9Ykr?usp=drive_link)。文件名和 MAT 变量名以 `loadData/data_reader.py` 为准。
 
 | `dataset_name` | 输入模态 | 数据位置（相对 `args.path_data`） |
 | --- | --- | --- |
@@ -87,13 +87,15 @@ DatasetMMF/
     └── HoustonTSLabel2013.mat # 变量 TSLabel
 ```
 
-两模态应空间对齐，标签为同尺寸二维矩阵，`0` 表示背景，类别从 `1` 开始。Houston 2013 的 LiDAR 输入需保留通道维。HSI 使用逐像素 L2 归一化；当前辅助输入按通道数处理：单通道使用 Min-Max 归一化，三通道除以 255，其余使用逐像素 L2 归一化。默认对 HSI 做 PCA，再通过对称填充提取邻域 patch。
+<!-- 两模态应空间对齐，标签为同尺寸二维矩阵，`0` 表示背景，类别从 `1` 开始。Houston 2013 的 LiDAR 输入需保留通道维。HSI 使用逐像素 L2 归一化；当前辅助输入按通道数处理：单通道使用 Min-Max 归一化，三通道除以 255，其余使用逐像素 L2 归一化。默认对 HSI 做 PCA，再通过对称填充提取邻域 patch。 -->
 
-表格对应当前启用的双模态读取器：Houston 2018 读取 `Houston/Houston2018_rgb.tif`，Augsburg 读取 `Augsburg/data_SAR_HR.mat`。源码中另有 LiDAR／DSM 替代输入和三模态读取器，使用时需适配当前双输入训练管线。
+<!-- 表格对应当前启用的双模态读取器：Houston 2018 读取 `Houston/Houston2018_rgb.tif`，Augsburg 读取 `Augsburg/data_SAR_HR.mat`。源码中另有 LiDAR／DSM 替代输入和三模态读取器，使用时需适配当前双输入训练管线。 -->
 
-`data_reader.py` 还包含单模态数据集读取器，但当前 `data_pipe.get_data()` 和训练入口要求双模态输入，使用单模态数据需另行适配。
+<!-- `data_reader.py` 还包含单模态数据集读取器，但当前 `data_pipe.get_data()` 和训练入口要求双模态输入，使用单模态数据需另行适配。 -->
 
 预训练权重需单独准备：
+
+权重下载：[Google Drive](https://drive.google.com/drive/folders/1r1epLA3HNeOk4BiqxQ81Xu5iIJ9_jM8v?usp=drive_link)。
 
 | 骨干 | 权重来源／文件 | 当前代码中的位置 |
 | --- | --- | --- |
@@ -108,28 +110,24 @@ DatasetMMF/
 
 以下示例使用 `resNet2`。当前保存的 `main.ipynb` 选择了 `origin_dinov2`，每次实验请显式设置 `args.backbone`。
 
-1. 打开 `main.ipynb`，在参数单元格中设置数据路径、数据集和骨干，并调用 `get_model_config(args)`。
+1. 训练前，先修改 [option/opt.py](option/opt.py) 中已有的 `path_data` 和 `result_path` 默认值，确保与本机路径一致。`path_data` 是数据集根目录（包含 `Houston/` 等子目录），`result_path` 是实验结果保存的根目录。例如：
+
+   ```python
+   parser.add_argument('--path_data', type=str, default="/path/to/DatasetMMF")
+   parser.add_argument('--result_path', default="/path/to/MoEFI/result")
+   ```
+
+   `opt.get_args()` 使用 `parse_args('')`，当前不读取命令行参数。Notebook 会读取这些默认值，并在 `args.result_path` 下自动创建每次实验的目录。
+
+2. 打开 `main.ipynb`，在参数单元格中读取配置、设置数据集和骨干，并调用 `get_model_config(args)`。
 
    ```python
    args = opt.get_args()
-   args.path_data = "/path/to/DatasetMMF"
    args.dataset_name = "Houston_2013"
    args.backbone = "resNet2"
    get_model_config(args)
    args.split_type = "ratio"
    random_seed.set_random_seed(seed=args.seed, deterministic=True)
-   ```
-
-   参数通过 Notebook 内的 `args` 修改；`opt.get_args()` 使用 `parse_args('')`，当前不读取命令行参数。
-
-2. 将 `Path` 单元格中的实验目录设置为本地路径，例如替换 `args.result_dir` 的赋值，保留其后创建目录和写入 `args.json` 的代码：
-
-   ```python
-   os.makedirs("result", exist_ok=True)
-   args.result_dir = os.path.join(
-       "result",
-       datetime.now().strftime("%m-%d-%H-%M-") + args.backbone + "_" + args.dataset_name,
-   )
    ```
 
 3. 依次执行数据加载、模型构建和训练单元格。默认从预定义训练掩码中按类别取 90% 用于监督训练，其余用于验证；最终测试使用预定义测试掩码。

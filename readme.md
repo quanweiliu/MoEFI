@@ -16,11 +16,10 @@ MoEFI is a PyTorch research project for multimodal remote sensing image classifi
 The default training objective (`awl=False`) is:
 
 ```text
-L = λ_contra × (L_InfoNCE(view1) + L_InfoNCE(view2) + L_NT-Xent(fused_view1, fused_view2))
-    + λ_super × L_CE
+L = λ_contra × (L_InfoNCE(view1) + L_InfoNCE(view2) + L_NT-Xent(fused_view1, fused_view2)) + λ_super × L_CE
 ```
 
-The fused-feature contrastive term uses individual modality projections as additional negatives. The default weights are `λ_contra=0.1` and `λ_super=1.0`. Orthogonal and KL distillation losses are both set to zero in the current training function.
+<!-- The fused-feature contrastive term uses individual modality projections as additional negatives. The default weights are `λ_contra=0.1` and `λ_super=1.0`. Orthogonal and KL distillation losses are both set to zero in the current training function. -->
 
 ![MoEFI framework with dual-branch encoders, sparse expert routing, modality alignment and awareness, and supervised classification](visulization/framework.png)
 
@@ -57,7 +56,7 @@ Use Python 3.10 or later and install PyTorch and torchvision compatible with you
 pip install numpy scipy scikit-learn matplotlib spectral rasterio pillow thop jupyterlab
 ```
 
-The training functions call `.cuda()` directly, so training requires a CUDA GPU. The notebooks select physical GPU `1` by default. On a single-GPU machine, change the GPU list in the first cell to `[0]` and set `CUDA_VISIBLE_DEVICES` **before** importing project modules or PyTorch.
+<!-- The training functions call `.cuda()` directly, so training requires a CUDA GPU. The notebooks select physical GPU `1` by default. On a single-GPU machine, change the GPU list in the first cell to `[0]` and set `CUDA_VISIBLE_DEVICES` **before** importing project modules or PyTorch. -->
 
 <!-- The local DINOv3 implementation contains `from dinov3...` imports. Add `models/` to the module search path when launching from the project root to avoid relying on absolute paths from the author's machine:
 
@@ -66,7 +65,7 @@ cd /home/icclab/Documents/lqw/MoEFI
 PYTHONPATH="$PWD/models${PYTHONPATH:+:$PYTHONPATH}" jupyter lab
 ``` -->
 
-The current dual-modality data pipeline supports the following datasets. Prepare the data separately; exact filenames and MAT variable names are defined in `loadData/data_reader.py`.
+The current dual-modality data pipeline supports the following datasets. Download the data from [Google Drive](https://drive.google.com/drive/folders/1imjiGsfdOm-9G8RXm0HyVYaUV2ty9Ykr?usp=drive_link); exact filenames and MAT variable names are defined in `loadData/data_reader.py`.
 
 | `dataset_name` | Input modalities | Location relative to `args.path_data` |
 | --- | --- | --- |
@@ -87,13 +86,15 @@ DatasetMMF/
     └── HoustonTSLabel2013.mat # Variable: TSLabel
 ```
 
-Both modalities must be spatially aligned. Label maps must be two-dimensional arrays with matching spatial dimensions, with `0` for background and class indices starting at `1`. Keep the channel dimension in the Houston 2013 LiDAR input. HSI uses per-pixel L2 normalization. The current auxiliary-input preprocessing depends on channel count: Min-Max normalization for one channel, division by 255 for three channels, and per-pixel L2 normalization otherwise. By default, PCA is applied to HSI, followed by symmetric padding for neighborhood patch extraction.
+<!-- Both modalities must be spatially aligned. Label maps must be two-dimensional arrays with matching spatial dimensions, with `0` for background and class indices starting at `1`. Keep the channel dimension in the Houston 2013 LiDAR input. HSI uses per-pixel L2 normalization. The current auxiliary-input preprocessing depends on channel count: Min-Max normalization for one channel, division by 255 for three channels, and per-pixel L2 normalization otherwise. By default, PCA is applied to HSI, followed by symmetric padding for neighborhood patch extraction. -->
 
 The table reflects the active two-modality readers: Houston 2018 currently loads `Houston/Houston2018_rgb.tif`, and Augsburg loads `Augsburg/data_SAR_HR.mat`. LiDAR/DSM alternatives and three-modality readers are also present in the source, but require adapting the current two-input training pipeline.
 
 `data_reader.py` also contains single-modality dataset readers. The current `data_pipe.get_data()` and training entry point require two modalities, so single-modality experiments need additional adaptation.
 
 Prepare pretrained weights separately:
+
+Model weights download: [Google Drive](https://drive.google.com/drive/folders/1r1epLA3HNeOk4BiqxQ81Xu5iIJ9_jM8v?usp=drive_link).
 
 | Backbone | Weight source / file | Location in the current code |
 | --- | --- | --- |
@@ -108,28 +109,24 @@ Run the notebooks from the project root so that relative weight paths resolve co
 
 The example below uses `resNet2`. The saved `main.ipynb` currently selects `origin_dinov2`; set `args.backbone` explicitly for each experiment.
 
-1. Open `main.ipynb`, set the data path, dataset, and backbone in the configuration cell, and call `get_model_config(args)`.
+1. Before training, edit the existing `path_data` and `result_path` defaults in [option/opt.py](option/opt.py) to match your local paths. `path_data` is the dataset root (containing folders such as `Houston/`), and `result_path` is the root directory for experiment outputs. For example:
+
+   ```python
+   parser.add_argument('--path_data', type=str, default="/path/to/DatasetMMF")
+   parser.add_argument('--result_path', default="/path/to/MoEFI/result")
+   ```
+
+   `opt.get_args()` uses `parse_args('')` and currently does not read command-line arguments. The notebook reads these defaults and creates each experiment directory under `args.result_path`.
+
+2. Open `main.ipynb`, load the configuration, set the dataset and backbone in the configuration cell, and call `get_model_config(args)`.
 
    ```python
    args = opt.get_args()
-   args.path_data = "/path/to/DatasetMMF"
    args.dataset_name = "Houston_2013"
    args.backbone = "resNet2"
    get_model_config(args)
    args.split_type = "ratio"
    random_seed.set_random_seed(seed=args.seed, deterministic=True)
-   ```
-
-   Change parameters through `args` inside the notebook. `opt.get_args()` uses `parse_args('')` and currently does not read command-line arguments.
-
-2. Set a local experiment directory in the `Path` cell. For example, replace the `args.result_dir` assignment with the following, keeping the subsequent directory creation and `args.json` export code:
-
-   ```python
-   os.makedirs("result", exist_ok=True)
-   args.result_dir = os.path.join(
-       "result",
-       datetime.now().strftime("%m-%d-%H-%M-") + args.backbone + "_" + args.dataset_name,
-   )
    ```
 
 3. Run the data loading, model construction, and training cells in order. By default, 90% of each class in the predefined training mask is used for supervised training, with the remainder used for validation. Final testing uses the predefined test mask.
