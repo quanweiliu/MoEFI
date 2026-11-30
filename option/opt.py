@@ -8,6 +8,7 @@ def get_args():
     parser.add_argument('--depth', default=4, type=int, help="vit depth")
 
     # datasets
+    parser.add_argument('--seed', default=2304, type=int, help='random seed')
     parser.add_argument('--dataset_name', default="India Pines", type=str, help='network backbone')
     parser.add_argument('--path_data', type=str, default="/home/icclab/Documents/lqw/DatasetMMF")
     parser.add_argument('--print-data-info', action='store_true', default=False)
@@ -19,12 +20,10 @@ def get_args():
     parser.add_argument('--train_ratio', default=0.1, type=float, help='the ratio of train samples')
     parser.add_argument('--val_num', default=0, type=int, help='the number of validation samples')
 
-
     parser.add_argument('--SD',  nargs='+', default=["PaviaU", "Dioni", 'MelasChasma', 'GaleCrater', 'CopratesChasma'], 
                         help='SingleModality data')
     parser.add_argument('--MD',  nargs='+', default=["Houston_2013", "Houston_2018", "Augsburg", "Berlin"], 
                         help='MultiModality data')
-    
     
     # Multi-crop parameters
     parser.add_argument('--randomCrop', type=int, default=23, help="Crop size")
@@ -60,6 +59,7 @@ def get_args():
     parser.add_argument('--knn-t', default=0.1, type=float, help='softmax temperature in kNN monitor; could be different with moco-t')
 
     # log
+    parser.add_argument('--result_path', default='/home/icclab/Documents/lqw/MOEFI/result')
     parser.add_argument('--plot_loss_curve', action='store_true', default=False)
     parser.add_argument('--log_interval', default=1, type=int)
     parser.add_argument('--resume', default='' , type=str, help='continue training')

@@ -67,7 +67,7 @@ class NT_xent_loss_W_EN(nn.Module):
         z_view2 = F.normalize(z_view2, dim=1)
         z_pos = torch.cat([z_view1, z_view2], dim=0)  # [2B, D]
 
-        if z_negative is not None:
+        if z_negative is not None and len(z_negative) > 0:
             # 适用于 z_negative 是一个单一张量的情况，简单高效。
             # z_negative = F.normalize(z_negative, dim=1)  # [M, D]
             # 适用于 z_negative 是一个包含多个张量的列表，适合多模态或复杂负样本场景。
@@ -79,6 +79,7 @@ class NT_xent_loss_W_EN(nn.Module):
         # Compute similarity matrix: [2B, 2B + M]
         sim_matrix = torch.matmul(z_pos, z_all.T) / temperature  # [2B, 2B+M]
 
+        # >>>>>>>>>>保留自身相似度，AI 说这个没必要，但是这个的结果并不差>>>>>>>>>>>>>>>>>>>>>>>>
         # Remove self-similarity only in the first 2B x 2B block
         if z_negative is None:
             mask = torch.eye(2 * B, dtype=torch.bool).to(z_view1.device)
@@ -86,6 +87,17 @@ class NT_xent_loss_W_EN(nn.Module):
 
         # Construct labels: positives are i ↔ i+B
         labels = torch.cat([torch.arange(B, 2 * B), torch.arange(0, B)], dim=0).to(z_view1.device)  # [2B]
+        # <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+
+        # >>>>>>>>>去除自身相似度，AI 说下面符合定义，但是上面的结果并不差>>>>>>>>>>>>>>>>>>>>>>>>>
+        # # Always mask self-similarity
+        # idx = torch.arange(2 * B, device=z_pos.device)
+        # sim_matrix[idx, idx] = float("-inf")
+        # labels = (idx + B) % (2 * B)
+        # <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+
         # Cross-entropy: only over first 2B rows (anchors)
         loss = F.cross_entropy(sim_matrix, labels)
         return loss

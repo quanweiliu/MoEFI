@@ -1,86 +1,185 @@
-models:
+# MoEFI
 
+**English** | [简体中文](readme.zh-CN.md)
 
+MoEFI is a PyTorch research project for multimodal remote sensing image classification. It combines hyperspectral imagery (HSI) with complementary data such as LiDAR, RGB, DSM, or SAR through dual-branch encoding, feature fusion, and contrastive learning to classify land cover at the pixel level. Training and evaluation are provided in [main.ipynb](main.ipynb) and [test.ipynb](test.ipynb), respectively.
 
-resNet1: 单分支版本，来源于 ACNet。
-resNet2：多分支版本，来源于 ACNet。将 resNet1 改成多分支版本。
-resNet3：多尺度的多分支版本，来源于 MIViT。
+## Method
 
+- **Dual-branch encoding**: Extract spatial and spectral features from HSI and an auxiliary modality using ResNet18 or DINO-based ViT encoders.
+- **Data augmentation**: Apply random cropping and horizontal/vertical flips. The HSI branch additionally uses spectral mixing, spectral CutMix, band dropout, noise, and spectral shifts during contrastive learning.
+- **Joint optimization**: Train the encoder with cross-modal InfoNCE, two-view NT-Xent on fused features, and classification cross-entropy with label smoothing.
+- **Fusion modules**: `models/modules.py` includes modality-specific/shared experts, Top-k routing, gated fusion, and cross-attention for fusion experiments.
 
-main_D3 -- 04-11-11-13-cnn_D3: 第一个正式版本。按照 KnowCL 的模式来的。可以兼容 resNet 和 ms2
-DataAugmentationDINO: 带有 resized 的数据增强。
-HyperX：分割高光谱图像
-resNet2.py
-data_pipe.py: 版本 1，参考 KnowCl
-split_data.py: 接收 data11, data12, data2
-heads.Conv_head
-trainer.train_cnn2
-tester.linear_test_cnn2
+<!-- The default resNet2 forward pass currently uses element-wise addition of modality features followed by attention pooling. SpMoE is instantiated, but its forward calls are commented out. The ViT branches also use feature addition. To run MoE experiments, switch the fusion calls in the relevant encoder and update its visualization path accordingly. -->
 
+The default training objective (`awl=False`) is:
 
-main_D32 -- 04-11-11-19-MS2CANet_D3: 第一个正式版本，可以兼容 resNet2 和 ms2
-DataAugmentationDINO
-HyperX2：不分割高光谱图像
-resNet2.py
-data_pipe2.py 版本 2，不要切一半的数据增强了，直接用随机扰动数据增强
-split_data2.py：接收 data11, data2, gt，依旧是高光谱图像不分割
-heads.MS2_head
-trainer.train_ms2ca2
-tester.linear_test_ms2ca2
+```text
+L = λ_contra × (L_InfoNCE(view1) + L_InfoNCE(view2) + L_NT-Xent(fused_view1, fused_view2))
+    + λ_super × L_CE
+```
 
+The fused-feature contrastive term uses individual modality projections as additional negatives. The default weights are `λ_contra=0.1` and `λ_super=1.0`. Orthogonal and KL distillation losses are both set to zero in the current training function.
 
-main_D33 
--- 04-11-11-45-MiViT_D3: 将 MIViT 的 多尺度encoder 并入到我们的框架中。
--- 04-11-12-00-mine_combine_D3 将 main_D32 和 main_D33 结合。其实只是将 main_D33 的前半部分的多尺度加上 main_D32 后半部分的注意力。注意这个文件的学习率， batch size 等超参数的变化。
--- 04-11-12-38-mine_gate_D3 gate 版本单分支融合策略
--- 04-11-12-46-mine_combine_gate_D3合并 main_D35 和 main_D34，得到三分支版本。
+![MoEFI framework with dual-branch encoders, sparse expert routing, modality alignment and awareness, and supervised classification](visulization/framework.png)
 
+*Figure 1. Overview of the MoEFI framework. Augmented inputs pass through separate modality encoders. A sparse router selects modality-specific and fusion experts, while modality alignment, modality awareness, and supervised classification guide representation learning.*
 
-main_D34
--- 04-11-13-01-mine_D3 加上第三个分支，互信息模块。互信息模块在前半部分。
--- 04-11-13-11-mine2_D3 互信息模块在后半部分。
+## Project Structure
 
-main_D39 
--- 加上自蒸馏模块。调整训练次数和学习率，集大成。
+```text
+MoEFI/
+├── main.ipynb                 # Data preparation, joint training, validation, and final testing
+├── test.ipynb                 # Checkpoint evaluation and classification maps
+├── loadData/                  # MAT loading, normalization, PCA, sampling, and augmentation
+├── models/
+│   ├── CNNBase.py             # Dual-branch ResNet18 encoder
+│   ├── vision_transformer_dino.py
+│   ├── dinov2_encoder.py      # DINOv2 encoder variant
+│   ├── dinov3_encoder.py      # DINOv3 encoder variant
+│   ├── modules.py             # Projection/classification heads, fusion, and regularization
+│   ├── MS2CANet/              # Comparison model
+│   ├── dinov2Layers/          # DINOv2 building blocks
+│   └── dinov3/                # DINOv3 implementation
+├── option/opt.py              # Base configuration
+├── utils/                     # Losses, training, evaluation, checkpoints, and visualization
+├── pretrained/                # Pretrained weights
+├── visulization/              # Framework and classification comparison figures
+└── result/                    # Experiment configurations, logs, and checkpoints
+```
 
+## Environment and Data
 
---------------------------------上面的代码是一直添加组件，下面的代码是一直替换和删除组件。-------------------------------------------------------
+Use Python 3.10 or later and install PyTorch and torchvision compatible with your CUDA environment. Install the remaining main dependencies below. The repository does not currently provide a version-locked environment file.
 
+```bash
+pip install numpy scipy scikit-learn matplotlib spectral rasterio pillow thop jupyterlab
+```
 
+The training functions call `.cuda()` directly, so training requires a CUDA GPU. The notebooks select physical GPU `1` by default. On a single-GPU machine, change the GPU list in the first cell to `[0]` and set `CUDA_VISIBLE_DEVICES` **before** importing project modules or PyTorch.
 
-main_D310
--- mine_cnn
--- 把 MIVIT 模块换成 Mamba / VIT / CNN 等经典深层的模块。
--- 我要做的是将 main_D32 嫁接到 main_D39 上去。
--- 模型级别的扰动 / dropblock and dropout
+<!-- The local DINOv3 implementation contains `from dinov3...` imports. Add `models/` to the module search path when launching from the project root to avoid relying on absolute paths from the author's machine:
 
-main_D311
--- mine_cnn_gate 去掉两个分支上的无用的模块。不要预训练模块精度变好了？？？
+```bash
+cd /home/icclab/Documents/lqw/MoEFI
+PYTHONPATH="$PWD/models${PYTHONPATH:+:$PYTHONPATH}" jupyter lab
+``` -->
 
+The current dual-modality data pipeline supports the following datasets. Prepare the data separately; exact filenames and MAT variable names are defined in `loadData/data_reader.py`.
 
+| `dataset_name` | Input modalities | Location relative to `args.path_data` |
+| --- | --- | --- |
+| `Houston_2013` | HSI + LiDAR | `Houston/` |
+| `Houston_2018` | HSI + RGB | `Houston/` |
+| `Augsburg` | HSI + SAR | `Augsburg/` |
+| `Berlin` | HSI + SAR | `Berlin/` |
 
+For the default `Houston_2013` dataset:
 
+```text
+DatasetMMF/
+└── Houston/
+    ├── Houston_HSI_2013.mat   # Variable: Houston; shape: H × W × C
+    ├── Houston_LiDAR_2013.mat # Variable: LiDAR; shape: H × W × C_aux
+    ├── Houston_GT_2013.mat    # Variable: Houston_GT
+    ├── HoustonTRLabel2013.mat # Variable: TRLabel
+    └── HoustonTSLabel2013.mat # Variable: TSLabel
+```
 
-main_D89 
--- 更改数据集。
+Both modalities must be spatially aligned. Label maps must be two-dimensional arrays with matching spatial dimensions, with `0` for background and class indices starting at `1`. Keep the channel dimension in the Houston 2013 LiDAR input. HSI uses per-pixel L2 normalization. The current auxiliary-input preprocessing depends on channel count: Min-Max normalization for one channel, division by 255 for three channels, and per-pixel L2 normalization otherwise. By default, PCA is applied to HSI, followed by symmetric padding for neighborhood patch extraction.
 
+The table reflects the active two-modality readers: Houston 2018 currently loads `Houston/Houston2018_rgb.tif`, and Augsburg loads `Augsburg/data_SAR_HR.mat`. LiDAR/DSM alternatives and three-modality readers are also present in the source, but require adapting the current two-input training pipeline.
 
+`data_reader.py` also contains single-modality dataset readers. The current `data_pipe.get_data()` and training entry point require two modalities, so single-modality experiments need additional adaptation.
 
+Prepare pretrained weights separately:
 
+| Backbone | Weight source / file | Location in the current code |
+| --- | --- | --- |
+| `resNet2` | Default torchvision ResNet18 weights | Downloaded to the torch cache on first construction |
+| `vit_dino_s` | `dinov2_vits14_pretrain.pth` | `MoEFI/pretrained/` |
+| `origin_dinov2` | `dinov2_vits14_pretrain.pth` | `MoEFI/pretrained/` |
+| `origin_dinov3` | `dinov3_vits16_pretrain_lvd1689m-08c60483.pth` | `MoEFI/pretrained/` |
 
-discussion
-- 不分割的精度和分割的精度差异好大？？？？ 待定。
+Run the notebooks from the project root so that relative weight paths resolve correctly. The `vit_dino_s` implementation still uses an absolute weight path in `models/vision_transformer_dino.py`; update it if the project is moved.
 
+## Training and Evaluation
 
-discussion
-- 对比学习是否真的有效！
+The example below uses `resNet2`. The saved `main.ipynb` currently selects `origin_dinov2`; set `args.backbone` explicitly for each experiment.
 
+1. Open `main.ipynb`, set the data path, dataset, and backbone in the configuration cell, and call `get_model_config(args)`.
 
-下面的任务主要就是怎么提升基础网络的精度了。
-discussion
-- 改了网络确实提升了精度。
+   ```python
+   args = opt.get_args()
+   args.path_data = "/path/to/DatasetMMF"
+   args.dataset_name = "Houston_2013"
+   args.backbone = "resNet2"
+   get_model_config(args)
+   args.split_type = "ratio"
+   random_seed.set_random_seed(seed=args.seed, deterministic=True)
+   ```
 
+   Change parameters through `args` inside the notebook. `opt.get_args()` uses `parse_args('')` and currently does not read command-line arguments.
 
+2. Set a local experiment directory in the `Path` cell. For example, replace the `args.result_dir` assignment with the following, keeping the subsequent directory creation and `args.json` export code:
 
+   ```python
+   os.makedirs("result", exist_ok=True)
+   args.result_dir = os.path.join(
+       "result",
+       datetime.now().strftime("%m-%d-%H-%M-") + args.backbone + "_" + args.dataset_name,
+   )
+   ```
 
+3. Run the data loading, model construction, and training cells in order. By default, 90% of each class in the predefined training mask is used for supervised training, with the remainder used for validation. Final testing uses the predefined test mask.
 
+4. Run the evaluation cell under “验证精度” to load `test_loss.pth`, the checkpoint with the lowest validation loss, and produce a test classification report and Kappa score. For standalone evaluation, open `test.ipynb`, update `args.result_dir`, and match the dataset, PCA, backbone, and classification head settings to training. That notebook currently includes construction branches for `resNet2`, `vit_dino_s`, and `MS2CANet`.
+
+5. To generate classification maps, run the cells under “绘图” in `test.ipynb`. `main.ipynb` also contains commented examples for classification maps, loss curves, and t-SNE plots that can be enabled as needed.
+
+Reference training parameters and backbone settings:
+
+| Parameter | Reference setting |
+| --- | --- |
+| Dataset / backbone | `Houston_2013` / `resNet2` |
+| Random seed | `2304`; the `ratio` sampling function separately fixes its seed to `23` |
+| HSI PCA components | `15` |
+| Input patch / training crop | ResNet: `13 / 11`; ViT: `6 / 4` |
+| Feature dimension | ResNet: `512`; ViT: `384` |
+| Batch size / epochs | `64 / 50` |
+| Optimizer | AdamW, learning rate `1e-3`, weight decay `1e-3` |
+| Learning rate schedule | 5-epoch linear warmup, then StepLR with `step_size=30`, `gamma=0.7` |
+| Label smoothing | `0.1` |
+
+`get_model_config()` overrides settings including patch size, crop size, and PCA components. Apply custom values after calling it. `MS2CANet` has model and training branches but is not included in this configuration function, so its settings must be supplied manually.
+
+For reproducibility, the current contrastive dataset samples all non-background positions in the full GT map, including image patches from the test region, without using their class labels in the contrastive loss. PCA is also fitted on the full scene. Keep this full-scene image access setting consistent when comparing experiments. The `ratio` split preserves the full test mask; check test sampling behavior before using other split modes.
+
+The checkpoint-loading cell under “训练前加载权重” currently loads model parameters only. To continue training, also set `epoch_start = checkpoint['epoch'] + 1`. Restoring the full training state additionally requires restoring the optimizer and scheduler states.
+
+## Outputs and Experiment Records
+
+Each training run saves files under `result/<time>-<backbone>_<dataset>/`:
+
+| File | Contents |
+| --- | --- |
+| `args.json` | Parameter snapshot taken when the experiment directory is created |
+| `log.csv` | Per-epoch training losses, loss components, training/validation accuracy, and timing |
+| `test_loss.pth` | Checkpoint with the lowest validation loss, including encoder, classification head, projection heads, and optimizer state |
+| `model_last.pth` | Model state from the final epoch |
+| `log_final.csv` | Per-class test precision, recall, F1, overall accuracy, and Kappa |
+
+The training log fields `test_loss` and `test_accuracy` refer to the validation set. Recorded training losses are from the final batch of each epoch. CSV files use GBK encoding. `args.json` is written before model construction; check the notebook for parameters changed afterward.
+
+The repository contains the following historical Houston 2013 / ResNet logs. The exact code state for each run was not fully preserved, so these are historical records rather than repeated-run statistics for the current implementation. OA is the reported accuracy, and AA is macro recall, converted from the precision retained in the logs.
+
+| Experiment directory | OA (%) | AA (%) | Kappa |
+| --- | ---: | ---: | ---: |
+| `08-24-11-12-resNet2_Houston_2013` | 95.01 | 95.84 | 0.9459 |
+| `09-19-20-56-resNet2_Houston_2013` | 91.74 | 93.28 | 0.9103 |
+| `09-28-20-56-resNet2_Houston_2013` | 95.08 | 95.49 | 0.9467 |
+
+![Houston 2013 scene and classification maps from comparison methods and MoEFI](visulization/H3.png)
+
+*Figure 2. Qualitative comparison on Houston 2013. The left panel shows the reference scene and the selected region. Classification maps are arranged left to right: MDL, MS2CANet, S2ENet, FusAtNet, and CrossHL in the top row; HCTNet, DSHFNet, MIViT, SHNet, and MoEFI in the bottom row. Colors indicate land-cover classes.*

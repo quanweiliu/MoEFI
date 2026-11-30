@@ -14,7 +14,9 @@ def get_model_config(args):
 		args.step_size = 30
 		args.gamma = 0.7
 
-	elif args.backbone == "vit_dino_s":
+	elif args.backbone == "vit_dino_s" or \
+		args.backbone == "origin_dinov2" or \
+			args.backbone == "origin_dinov3":
 		args.patch_size = 6
 		args.randomCrop = 4
 		args.pca = True

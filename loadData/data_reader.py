@@ -1,5 +1,6 @@
 import os 
 import numpy as np
+import rasterio
 import scipy.io as sio
 import spectral as spy
 import matplotlib.pyplot as plt
@@ -12,6 +13,9 @@ from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 
 class DataReader():
+    """
+    单模态数据读取
+    """
     def __init__(self):
 
         self.data_cube = None
@@ -74,6 +78,9 @@ class DataReader():
         return self.data_cube
 
 class DataReader2():
+    """
+    双模态数据读取
+    """
     def __init__(self):
 
         self.data_cube = None
@@ -123,33 +130,219 @@ class DataReader2():
 
     #     return self.data_cube, self.data_cube2
     
+    # @property
+    # def normal_cube(self):
+    #     """
+    #     Unit-norm normalization / L2 normalization
+    #     Min max normalization data: range(0, 1)
+    #     """
+    #     self.data_cube = self.data_cube.astype(np.float32)
+    #     self.data_cube2 = self.data_cube2.astype(np.float32) 
+
+    #     m, n, d = self.data_cube.shape
+    #     self.data_cube = self.data_cube.reshape((m*n, -1))
+    #     self.data_cube = self.data_cube / self.data_cube.max()
+
+    #     img_temp = np.sqrt(np.asarray((self.data_cube**2).sum(1)))
+    #     img_temp = np.expand_dims(img_temp,axis=1)
+    #     img_temp = img_temp.repeat(d,axis=1)
+    #     img_temp[img_temp == 0] = 1
+
+    #     self.data_cube = self.data_cube / img_temp
+    #     self.data_cube = np.reshape(self.data_cube, (m, n, -1))
+
+    #     _, _, l2 = self.data_cube2.shape
+    #     for i in range(l2):
+    #         self.data_cube2[:, :, i] = (self.data_cube2[:, :, i] - self.data_cube2[:, :, i].min()) / (self.data_cube2[:, :, i].max() - self.data_cube2[:, :, i].min())
+
+    #     return self.data_cube, self.data_cube2
+
     @property
     def normal_cube(self):
-        """
-        Unit-norm normalization / L2 normalization
-        Min max normalization data: range(0, 1)
-        """
-        self.data_cube = self.data_cube.astype(np.float32)
-        self.data_cube2 = self.data_cube2.astype(np.float32) 
+        """HSI 使用逐像素 L2；第二模态按通道数选择处理方式。"""
+        hsi = self.data_cube.astype(np.float32)
+        norm = np.linalg.norm(hsi, axis=-1, keepdims=True)
+        self.data_cube = np.divide(
+            hsi, norm,
+            out=np.zeros_like(hsi),
+            where=norm > 0,
+        )
 
-        m, n, d = self.data_cube.shape
-        self.data_cube = self.data_cube.reshape((m*n, -1))
-        self.data_cube = self.data_cube / self.data_cube.max()
+        cube = self.data_cube2.astype(np.float32)
 
-        img_temp = np.sqrt(np.asarray((self.data_cube**2).sum(1)))
-        img_temp = np.expand_dims(img_temp,axis=1)
-        img_temp = img_temp.repeat(d,axis=1)
-        img_temp[img_temp == 0] = 1
-
-        self.data_cube = self.data_cube / img_temp
-        self.data_cube = np.reshape(self.data_cube, (m, n, -1))
-
-        _, _, l2 = self.data_cube2.shape
-        for i in range(l2):
-            self.data_cube2[:, :, i] = (self.data_cube2[:, :, i] - self.data_cube2[:, :, i].min()) / (self.data_cube2[:, :, i].max() - self.data_cube2[:, :, i].min())
+        if cube.shape[-1] == 1:
+            # 单通道 LiDAR：保留高度差异。
+            minimum = cube.min()
+            span = cube.max() - minimum
+            self.data_cube2 = (
+                (cube - minimum) / span
+                if span > 0
+                else np.zeros_like(cube)
+            )
+        elif cube.shape[-1] == 3:
+            self.data_cube2 = cube / 255.0
+        else:
+            # 多通道 SAR：尝试逐像素 L2。
+            norm = np.linalg.norm(cube, axis=-1, keepdims=True)
+            self.data_cube2 = np.divide(
+                cube, norm,
+                out=np.zeros_like(cube),
+                where=norm > 0,
+            )
 
         return self.data_cube, self.data_cube2
 
+
+    # # 消融版本：同名属性以下方定义为准；注释此版本即可切回上方版本。
+    # @property
+    # def normal_cube(self):
+    #     """HSI 逐像素 L2；第二模态逐通道分位数裁剪后 Min-Max。"""
+    #     hsi = self.data_cube.astype(np.float32)
+    #     norm = np.linalg.norm(hsi, axis=-1, keepdims=True)
+    #     self.data_cube = np.divide(
+    #         hsi, norm,
+    #         out=np.zeros_like(hsi),
+    #         where=norm > 0,
+    #     )
+
+    #     cube = self.data_cube2.astype(np.float32)
+    #     # 各通道分别在整幅图像的空间范围内计算分位数。
+    #     # 统计范围与原有逐通道 Min-Max 一致，便于比较消融结果。
+    #     lower_percentile = 1.0
+    #     upper_percentile = 99.0
+    #     lower, upper = np.percentile(
+    #         cube,
+    #         [lower_percentile, upper_percentile],
+    #         axis=(0, 1),
+    #         keepdims=True,
+    #     ).astype(np.float32)
+
+    #     clipped = np.clip(cube, lower, upper)
+    #     span = upper - lower
+    #     self.data_cube2 = np.divide(
+    #         clipped - lower, span,
+    #         out=np.zeros_like(cube),
+    #         where=span > 0,
+    #     )
+
+    #     return self.data_cube, self.data_cube2
+
+class DataReader3():
+    """
+    三模态数据读取
+    """
+    def __init__(self):
+
+        self.data_cube = None
+        self.data_cube2 = None
+        self.data_cube3 = None
+        self.g_truth = None
+
+    @property
+    def cube(self):
+        """
+        origin data
+        """
+        out1 = self.data_cube.astype(np.float32)
+        out2 = self.data_cube2.astype(np.float32)
+        out3 = self.data_cube3.astype(np.float32)
+        return out1, out2, out3
+
+    @property
+    def truth(self):
+        return self.g_truth.astype(np.int64)
+
+    
+    # @property
+    # def normal_cube(self):
+    #     """
+    #     Unit-norm normalization / L2 normalization
+    #     Min max normalization data: range(0, 1)
+    #     """
+    #     self.data_cube = self.data_cube.astype(np.float32)
+    #     self.data_cube2 = self.data_cube2.astype(np.float32) 
+    #     self.data_cube3 = self.data_cube3.astype(np.float32) 
+
+    #     m, n, d = self.data_cube.shape
+    #     self.data_cube = self.data_cube.reshape((m*n, -1))
+    #     self.data_cube = self.data_cube / self.data_cube.max()
+
+    #     img_temp = np.sqrt(np.asarray((self.data_cube**2).sum(1)))
+    #     img_temp = np.expand_dims(img_temp,axis=1)
+    #     img_temp = img_temp.repeat(d,axis=1)
+    #     img_temp[img_temp == 0] = 1
+
+    #     self.data_cube = self.data_cube / img_temp
+    #     self.data_cube = np.reshape(self.data_cube, (m, n, -1))
+
+    #     _, _, l2 = self.data_cube2.shape
+    #     for i in range(l2):
+    #         self.data_cube2[:, :, i] = (self.data_cube2[:, :, i] - self.data_cube2[:, :, i].min()) / (self.data_cube2[:, :, i].max() - self.data_cube2[:, :, i].min())
+
+    #     _, _, l3 = self.data_cube3.shape
+    #     for i in range(l3):
+    #         self.data_cube3[:, :, i] = (self.data_cube3[:, :, i] - self.data_cube3[:, :, i].min()) / (self.data_cube3[:, :, i].max() - self.data_cube3[:, :, i].min())
+
+
+    #     return self.data_cube, self.data_cube2, self.data_cube3
+    
+
+    @property
+    def normal_cube(self):
+        """HSI 使用逐像素 L2；第二模态按通道数选择处理方式。"""
+        hsi = self.data_cube.astype(np.float32)
+        norm = np.linalg.norm(hsi, axis=-1, keepdims=True)
+        self.data_cube = np.divide(
+            hsi, norm,
+            out=np.zeros_like(hsi),
+            where=norm > 0,
+        )
+
+        cube2 = self.data_cube2.astype(np.float32)
+
+        if cube2.shape[-1] == 1:
+            # 单通道 LiDAR：保留高度差异。
+            minimum = cube2.min()
+            span = cube2.max() - minimum
+            self.data_cube2 = (
+                (cube2 - minimum) / span
+                if span > 0
+                else np.zeros_like(cube2)
+            )
+        elif cube2.shape[-1] == 3:
+            self.data_cube2 = cube2 / 255.0
+        else:
+            # 多通道 SAR：尝试逐像素 L2。
+            norm = np.linalg.norm(cube2, axis=-1, keepdims=True)
+            self.data_cube2 = np.divide(
+                cube2, norm,
+                out=np.zeros_like(cube2),
+                where=norm > 0,
+            )
+
+
+        cube3 = self.data_cube3.astype(np.float32)
+
+        if cube3.shape[-1] == 1:
+            # 单通道 LiDAR：保留高度差异。
+            minimum = cube3.min()
+            span = cube3.max() - minimum
+            self.data_cube3 = (
+                (cube3 - minimum) / span
+                if span > 0
+                else np.zeros_like(cube3)
+            )
+        elif cube3.shape[-1] == 3:
+            self.data_cube3 = cube3 / 255.0
+        else:
+            # 多通道 SAR：尝试逐像素 L2。
+            norm = np.linalg.norm(cube3, axis=-1, keepdims=True)
+            self.data_cube3 = np.divide(
+                cube3, norm,
+                out=np.zeros_like(cube3),
+                where=norm > 0,
+            )
+        return self.data_cube, self.data_cube2, self.data_cube3
 
 class PaviaURaw(DataReader):
     def __init__(self, path_data=None, type_data=None):
@@ -231,18 +424,18 @@ class Houston_2013Raw(DataReader2):
     def __init__(self, path_data=None, type_data=None):
         super(Houston_2013Raw, self).__init__()
 
-        raw_data_package = sio.loadmat(os.path.join(path_data, "Houston_HSI_2013.mat"))
+        raw_data_package = sio.loadmat(os.path.join(path_data, "Houston/Houston_HSI_2013.mat"))
         self.data_cube = raw_data_package["Houston"]
-        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Houston_LiDAR_2013.mat"))
+        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Houston/Houston_LiDAR_2013.mat"))
         self.data_cube2 = raw_data_package2["LiDAR"]
         if type_data == "GT" or type_data == None:
-            truth = sio.loadmat(os.path.join(path_data, "Houston_GT_2013.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/Houston_GT_2013.mat"))
             self.g_truth = truth["Houston_GT"]
         elif type_data == "TRLabel":
-            truth = sio.loadmat(os.path.join(path_data, "HoustonTRLabel2013.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTRLabel2013.mat"))
             self.g_truth = truth["TRLabel"]
         elif type_data == "TSLabel":
-            truth = sio.loadmat(os.path.join(path_data, "HoustonTSLabel2013.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTSLabel2013.mat"))
             self.g_truth = truth["TSLabel"]
         else:
             raise KeyError("Please select among ['Houston', 'TRLabel', 'TSLabel']")
@@ -251,26 +444,59 @@ class Houston_2018Raw(DataReader2):
     def __init__(self, path_data=None, type_data=None):
         super(Houston_2018Raw, self).__init__()
 
-        raw_data_package = sio.loadmat(os.path.join(path_data, "Houston2018.mat"))
+        raw_data_package = sio.loadmat(os.path.join(path_data, "Houston/Houston2018.mat"))
         self.data_cube = raw_data_package["Houston"]
-        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Houston2018_m_lidar.mat"))
-        self.data_cube2 = raw_data_package2["DEM_B_C123"]
+        # raw_data_package2 = sio.loadmat(os.path.join(path_data, "Houston/Houston2018_m_lidar.mat"))
+        # self.data_cube2 = raw_data_package2["DEM_B_C123"]
+        raw_data_package2 = rasterio.open(os.path.join(path_data, "Houston/Houston2018_rgb.tif"))
+        self.data_cube2 = raw_data_package2.read().transpose(1, 2, 0)
         # self.data_cube2 = raw_data_package2["houston_m_lidar"]
         # 如果是二维 (H, W)，添加一个通道维度变成 (H, W, 1)
         if self.data_cube2.ndim == 2:
             self.data_cube2 = np.expand_dims(self.data_cube2, axis=-1)
 
         if type_data == "GT" or type_data == None:
-            truth = sio.loadmat(os.path.join(path_data, "Houston2018_gt.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/Houston2018_gt.mat"))
             self.g_truth = truth["hu2018_gt"]
         elif type_data == "TRLabel":
-            truth = sio.loadmat(os.path.join(path_data, "HoustonTRLabel2018.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTRLabel2018.mat"))
             self.g_truth = truth["TRLabel"]
         elif type_data == "TSLabel":
-            truth = sio.loadmat(os.path.join(path_data, "HoustonTSLabel2018.mat"))
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTSLabel2018.mat"))
             self.g_truth = truth["TSLabel"]
         else:
             raise KeyError("Please select among ['Houston', 'TRLabel', 'TSLabel']")
+
+
+class Houston_2018Raw3m(DataReader3):
+    def __init__(self, path_data=None, type_data=None):
+        super(Houston_2018Raw3m, self).__init__()
+
+        raw_data_package = sio.loadmat(os.path.join(path_data, "Houston/Houston2018.mat"))
+        self.data_cube = raw_data_package["Houston"]
+        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Houston/Houston2018_m_lidar.mat"))
+        self.data_cube2 = raw_data_package2["DEM_B_C123"]
+        raw_data_package3 = rasterio.open(os.path.join(path_data, "Houston/Houston2018_rgb.tif"))
+        self.data_cube3 = raw_data_package3.read().transpose(1, 2, 0)
+        # 如果是二维 (H, W)，添加一个通道维度变成 (H, W, 1)
+        if self.data_cube2.ndim == 2:
+            self.data_cube2 = np.expand_dims(self.data_cube2, axis=-1)
+
+        if self.data_cube3.ndim == 2:
+            self.data_cube3 = np.expand_dims(self.data_cube3, axis=-1)
+
+        if type_data == "GT" or type_data == None:
+            truth = sio.loadmat(os.path.join(path_data, "Houston/Houston2018_gt.mat"))
+            self.g_truth = truth["hu2018_gt"]
+        elif type_data == "TRLabel":
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTRLabel2018.mat"))
+            self.g_truth = truth["TRLabel"]
+        elif type_data == "TSLabel":
+            truth = sio.loadmat(os.path.join(path_data, "Houston/HoustonTSLabel2018.mat"))
+            self.g_truth = truth["TSLabel"]
+        else:
+            raise KeyError("Please select among ['Houston', 'TRLabel', 'TSLabel']")
+
 
 class AugsburgRaw(DataReader2):
     def __init__(self, path_data=None, type_data=None):
@@ -278,10 +504,10 @@ class AugsburgRaw(DataReader2):
 
         raw_data_package = sio.loadmat(os.path.join(path_data, "Augsburg/data_HS_LR.mat"))
         self.data_cube = raw_data_package["data_HS_LR"]
-        # raw_data_package2 = sio.loadmat(os.path.join(path_data, "Augsburg/data_SAR_HR.mat"))
-        # self.data_cube2 = raw_data_package2["data_SAR_HR"]
-        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Augsburg/data_DSM.mat"))
-        self.data_cube2 = raw_data_package2["data_DSM"]
+        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Augsburg/data_SAR_HR.mat"))
+        self.data_cube2 = raw_data_package2["data_SAR_HR"]
+        # raw_data_package2 = sio.loadmat(os.path.join(path_data, "Augsburg/data_DSM.mat"))
+        # self.data_cube2 = raw_data_package2["data_DSM"]
         # 如果是二维 (H, W)，添加一个通道维度变成 (H, W, 1)
         if self.data_cube2.ndim == 2:
             self.data_cube2 = np.expand_dims(self.data_cube2, axis=-1)
@@ -297,8 +523,35 @@ class AugsburgRaw(DataReader2):
             self.g_truth = truth["TestImage"]
         else:
             raise KeyError("Please select among ['TRLabel', 'TSLabel']")
-        
 
+class Augsburg3mRaw(DataReader3):
+    def __init__(self, path_data=None, type_data=None):
+        super(Augsburg3mRaw, self).__init__()
+
+        raw_data_package = sio.loadmat(os.path.join(path_data, "Augsburg/data_HS_LR.mat"))
+        self.data_cube = raw_data_package["data_HS_LR"]
+        raw_data_package2 = sio.loadmat(os.path.join(path_data, "Augsburg/data_SAR_HR.mat"))
+        self.data_cube2 = raw_data_package2["data_SAR_HR"]
+        raw_data_package3 = sio.loadmat(os.path.join(path_data, "Augsburg/data_DSM.mat"))
+        self.data_cube3 = raw_data_package3["data_DSM"]
+        # 如果是二维 (H, W)，添加一个通道维度变成 (H, W, 1)
+        if self.data_cube2.ndim == 2:
+            self.data_cube2 = np.expand_dims(self.data_cube2, axis=-1)
+        if self.data_cube3.ndim == 2:
+            self.data_cube3 = np.expand_dims(self.data_cube3, axis=-1)
+
+        if type_data == "GT" or type_data == None:
+            truth = sio.loadmat(os.path.join(path_data, "Augsburg/Augsburg_gt.mat"))
+            self.g_truth = truth["Augsburg_gt"]
+        elif type_data == "TRLabel":
+            truth = sio.loadmat(os.path.join(path_data, "Augsburg/TrainImage.mat"))
+            self.g_truth = truth["TrainImage"]
+        elif type_data == "TSLabel":
+            truth = sio.loadmat(os.path.join(path_data, "Augsburg/TestImage.mat"))
+            self.g_truth = truth["TestImage"]
+        else:
+            raise KeyError("Please select among ['TRLabel', 'TSLabel']")
+        
 class BerlinRaw(DataReader2):
     def __init__(self, path_data=None, type_data=None):
         super(BerlinRaw, self).__init__()
@@ -452,7 +705,25 @@ class MelasChasmaRaw(DataReader):
 def load_data(dataset="IndianPines", path_data=None, type_data=None):
     # print("dataset name", dataset, "path", path_data)
 
-    if dataset == "IndianPines":
+    if dataset == "Augsburg":
+        data1, data2 = AugsburgRaw(path_data, type_data).normal_cube
+        data_gt = AugsburgRaw(path_data, type_data).truth
+
+        return data1, data2, data_gt
+
+    if dataset == "Augsburg3m":
+        data1, data2, data3 = Augsburg3mRaw(path_data, type_data).normal_cube
+        data_gt = Augsburg3mRaw(path_data, type_data).truth
+
+        return data1, data2, data3, data_gt
+
+    elif dataset == "Berlin":
+        data1, data2 = BerlinRaw(path_data, type_data).normal_cube
+        data_gt = BerlinRaw(path_data, type_data).truth
+
+        return data1, data2, data_gt
+
+    elif dataset == "IndianPines":
         data = IndianRaw(path_data).normal_cube
         data_gt = IndianRaw(path_data).truth
 
@@ -522,18 +793,12 @@ def load_data(dataset="IndianPines", path_data=None, type_data=None):
 
         return data1, data2, data_gt
 
-    elif dataset == "Augsburg":
-        data1, data2 = AugsburgRaw(path_data, type_data).normal_cube
-        data_gt = AugsburgRaw(path_data, type_data).truth
+    elif dataset == "Houston_20183m":
+        data1, data2, data3 = Houston_2018Raw3m(path_data, type_data).normal_cube
+        data_gt = Houston_2018Raw3m(path_data, type_data).truth
 
-        return data1, data2, data_gt
-
-    elif dataset == "Berlin":
-        data1, data2 = BerlinRaw(path_data, type_data).normal_cube
-        data_gt = BerlinRaw(path_data, type_data).truth
-
-        return data1, data2, data_gt
-
+        return data1, data2, data3, data_gt
+    
     elif dataset == "CopratesChasma":
         data = CopratesChasmaRaw(path_data).normal_cube
         data_gt = CopratesChasmaRaw(path_data).truth
@@ -564,6 +829,7 @@ def load_data(dataset="IndianPines", path_data=None, type_data=None):
                         "Cuonadong",
                         "Houston_2013",
                         "Houston_2018",
+                        "Houston_20183m",
                         "Augsburg",
                         "Berlin",
                         'MelasChasma',

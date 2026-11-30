@@ -16,10 +16,10 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.nn.init import trunc_normal_
-# from layers import Mlp, PatchEmbed, CustomSmallPatchEmbed, SwiGLUFFNFused, MemEffAttention, NestedTensorBlock as Block
+# from dinov2Layers import Mlp, PatchEmbed, CustomSmallPatchEmbed, SwiGLUFFNFused, MemEffAttention, NestedTensorBlock as Block
 # from modules import ModalitySpecificMoE_ViT
 
-from .layers import Mlp, PatchEmbed, CustomSmallPatchEmbed, SwiGLUFFNFused, MemEffAttention, NestedTensorBlock as Block
+from .dinov2Layers import Mlp, PatchEmbed, CustomSmallPatchEmbed, SwiGLUFFNFused, MemEffAttention, NestedTensorBlock as Block
 from .modules import ModalitySpecificMoE_ViT
 
 logger = logging.getLogger("dinov2")
@@ -402,13 +402,13 @@ class Vit_base(nn.Module):
         # self.SpMoE = ModalitySpecificMoE_ViT(10)
 
         # load_selected_blocks(self.model1, \
-        #                 "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth",
+        #                 "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth",
         #                 selected_layers=selected_layers)
         # load_selected_blocks(self.model2, \
-        #                 "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth",
+        #                 "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth",
         #                 selected_layers=selected_layers)
-        load_transformer(self.model1, "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth")
-        load_transformer(self.model2, "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth")
+        load_transformer(self.model1, "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth")
+        load_transformer(self.model2, "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth")
 
     def get_visulization(self, x, y):
         x1 = self.model1(x)
@@ -466,7 +466,7 @@ def vit_selected_small(in_chans=3, img_size=6, patch_size=2, selected_layers=[0,
         block_chunks=0,       # 这个参数这么重要？？？？
     )
 
-    load_transformer(model, "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth")
+    load_transformer(model, "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth")
     return model
 
 
@@ -484,7 +484,7 @@ def vit_small(patch_size=16, img_size=6, num_register_tokens=0, **kwargs):
         **kwargs,
     )
 
-    load_transformer(model, "/home/icclab/Documents/lqw/Multimodal_Classification/MoEIF/pretrained/dinov2_vits14_pretrain.pth")
+    load_transformer(model, "/home/icclab/Documents/lqw/MoEFI/pretrained/dinov2_vits14_pretrain.pth")
     return model
 
 
