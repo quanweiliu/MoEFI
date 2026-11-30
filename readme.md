@@ -151,9 +151,9 @@ Reference training parameters and backbone settings:
 
 `get_model_config()` overrides settings including patch size, crop size, and PCA components. Apply custom values after calling it. `MS2CANet` has model and training branches but is not included in this configuration function, so its settings must be supplied manually.
 
-For reproducibility, the current contrastive dataset samples all non-background positions in the full GT map, including image patches from the test region, without using their class labels in the contrastive loss. PCA is also fitted on the full scene. Keep this full-scene image access setting consistent when comparing experiments. The `ratio` split preserves the full test mask; check test sampling behavior before using other split modes.
+<!-- For reproducibility, the current contrastive dataset samples all non-background positions in the full GT map, including image patches from the test region, without using their class labels in the contrastive loss. PCA is also fitted on the full scene. Keep this full-scene image access setting consistent when comparing experiments. The `ratio` split preserves the full test mask; check test sampling behavior before using other split modes. -->
 
-The checkpoint-loading cell under “训练前加载权重” currently loads model parameters only. To continue training, also set `epoch_start = checkpoint['epoch'] + 1`. Restoring the full training state additionally requires restoring the optimizer and scheduler states.
+<!-- The checkpoint-loading cell under “训练前加载权重” currently loads model parameters only. To continue training, also set `epoch_start = checkpoint['epoch'] + 1`. Restoring the full training state additionally requires restoring the optimizer and scheduler states. -->
 
 ## Outputs and Experiment Records
 
@@ -167,10 +167,12 @@ Each training run saves files under `result/<time>-<backbone>_<dataset>/`:
 | `model_last.pth` | Model state from the final epoch |
 | `log_final.csv` | Per-class test precision, recall, F1, overall accuracy, and Kappa |
 
-The training log fields `test_loss` and `test_accuracy` refer to the validation set. Recorded training losses are from the final batch of each epoch. CSV files use GBK encoding. `args.json` is written before model construction; check the notebook for parameters changed afterward.
+<!-- The training log fields `test_loss` and `test_accuracy` refer to the validation set. Recorded training losses are from the final batch of each epoch. CSV files use GBK encoding. `args.json` is written before model construction; check the notebook for parameters changed afterward. -->
 
-The repository contains the following historical Houston 2013 / ResNet logs. The exact code state for each run was not fully preserved, so these are historical records rather than repeated-run statistics for the current implementation. OA is the reported accuracy, and AA is macro recall, converted from the precision retained in the logs.
+<!-- The repository contains the following historical Houston 2013 / ResNet logs. The exact code state for each run was not fully preserved, so these are historical records rather than repeated-run statistics for the current implementation.  -->
 
+
+OA is the reported accuracy, and AA is macro recall:
 | Experiment directory | OA (%) | AA (%) | Kappa |
 | --- | ---: | ---: | ---: |
 | `08-24-11-12-resNet2_Houston_2013` | 95.01 | 95.84 | 0.9459 |
