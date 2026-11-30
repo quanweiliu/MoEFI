@@ -130,11 +130,11 @@ DatasetMMF/
    random_seed.set_random_seed(seed=args.seed, deterministic=True)
    ```
 
-3. 依次执行数据加载、模型构建和训练单元格。默认从预定义训练掩码中按类别取 90% 用于监督训练，其余用于验证；最终测试使用预定义测试掩码。
+3. 先执行数据加载单元格，再依次执行 `model` 和 `Training` 标题下的模型构建与训练单元格。默认从预定义训练掩码中按类别取 90% 用于监督训练，其余用于验证；最终测试使用预定义测试掩码。
 
-4. 执行“验证精度”单元格，加载验证损失最低的 `test_loss.pth`，在测试集上输出分类报告和 Kappa。独立评估时打开 `test.ipynb`，修改 `args.result_dir`，并使数据集、PCA、骨干及分类头配置与训练一致。该 Notebook 当前提供 `resNet2`、`vit_dino_s` 和 `MS2CANet` 的构建分支。
+4. 执行 `main.ipynb` 中 `Validation` 标题下的评估单元格，加载验证损失最低的 `test_loss.pth`，在测试集上输出分类报告和 Kappa。独立评估时打开 `test.ipynb`，修改 `args.result_dir`，并使数据集、PCA、骨干及分类头配置与训练一致。该 Notebook 当前提供 `resNet2`、`vit_dino_s` 和 `MS2CANet` 的构建分支。
 
-5. 如需分类图，执行 `test.ipynb` 的“绘图”单元格；`main.ipynb` 中还保留了分类图、损失曲线和 t-SNE 的注释示例，可按需启用。
+5. 如需分类图，执行 `test.ipynb` 的“绘图”单元格；`main.ipynb` 中的 `Draw`、`Draw loss curve` 和 `TSNE` 标题下也分别提供了分类图、损失曲线和 t-SNE 示例，可按需取消相关代码的注释。
 
 训练参考参数与骨干配置：
 
@@ -154,7 +154,7 @@ DatasetMMF/
 
 <!-- 复现实验时需留意：当前对比数据集由整幅 GT 的非背景位置构建，包含测试区域的影像 patch，但不使用其类别计算对比损失；PCA 也在整幅影像上拟合。这属于利用整幅场景影像的设置，比较实验时应保持一致。`ratio` 划分模式保留完整测试掩码；其他划分模式需核对测试采样逻辑。 -->
 
-<!-- “训练前加载权重”单元格目前只加载模型参数。继续训练时还需设置 `epoch_start = checkpoint['epoch'] + 1`；如需完整恢复训练状态，还应恢复优化器与调度器状态。 -->
+<!-- `main.ipynb` 中 `Load weights` 标题下的单元格目前只加载模型参数。继续训练时还需设置 `epoch_start = checkpoint['epoch'] + 1`；如需完整恢复训练状态，还应恢复优化器与调度器状态。 -->
 
 ## 输出与实验记录
 

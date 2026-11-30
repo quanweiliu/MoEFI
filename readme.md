@@ -129,11 +129,11 @@ The example below uses `resNet2`. The saved `main.ipynb` currently selects `orig
    random_seed.set_random_seed(seed=args.seed, deterministic=True)
    ```
 
-3. Run the data loading, model construction, and training cells in order. By default, 90% of each class in the predefined training mask is used for supervised training, with the remainder used for validation. Final testing uses the predefined test mask.
+3. Run the data loading cells, followed by the cells under `model` and `Training`. By default, 90% of each class in the predefined training mask is used for supervised training, with the remainder used for validation. Final testing uses the predefined test mask.
 
-4. Run the evaluation cell under “验证精度” to load `test_loss.pth`, the checkpoint with the lowest validation loss, and produce a test classification report and Kappa score. For standalone evaluation, open `test.ipynb`, update `args.result_dir`, and match the dataset, PCA, backbone, and classification head settings to training. That notebook currently includes construction branches for `resNet2`, `vit_dino_s`, and `MS2CANet`.
+4. Run the evaluation cell under `Validation` in `main.ipynb` to load `test_loss.pth`, the checkpoint with the lowest validation loss, and produce a test classification report and Kappa score. For standalone evaluation, open `test.ipynb`, update `args.result_dir`, and match the dataset, PCA, backbone, and classification head settings to training. That notebook currently includes construction branches for `resNet2`, `vit_dino_s`, and `MS2CANet`.
 
-5. To generate classification maps, run the cells under “绘图” in `test.ipynb`. `main.ipynb` also contains commented examples for classification maps, loss curves, and t-SNE plots that can be enabled as needed.
+5. To generate classification maps, run the cells under “绘图” in `test.ipynb`. `main.ipynb` also provides examples under `Draw`, `Draw loss curve`, and `TSNE` for classification maps, loss curves, and t-SNE plots, respectively. Uncomment the relevant code as needed.
 
 Reference training parameters and backbone settings:
 
@@ -153,7 +153,7 @@ Reference training parameters and backbone settings:
 
 <!-- For reproducibility, the current contrastive dataset samples all non-background positions in the full GT map, including image patches from the test region, without using their class labels in the contrastive loss. PCA is also fitted on the full scene. Keep this full-scene image access setting consistent when comparing experiments. The `ratio` split preserves the full test mask; check test sampling behavior before using other split modes. -->
 
-<!-- The checkpoint-loading cell under “训练前加载权重” currently loads model parameters only. To continue training, also set `epoch_start = checkpoint['epoch'] + 1`. Restoring the full training state additionally requires restoring the optimizer and scheduler states. -->
+<!-- The checkpoint-loading cell under `Load weights` in `main.ipynb` currently loads model parameters only. To continue training, also set `epoch_start = checkpoint['epoch'] + 1`. Restoring the full training state additionally requires restoring the optimizer and scheduler states. -->
 
 ## Outputs and Experiment Records
 
