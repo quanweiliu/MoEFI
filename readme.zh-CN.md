@@ -183,3 +183,24 @@ OA 为报告中的 accuracy，AA 为 macro recall:
 ![Houston 2013 场景及对比方法与 MoEFI 的分类结果](visulization/H3.png)
 
 *图 2. Houston 2013 分类结果的定性对比。左侧为参考场景及选定区域；分类图从左到右，上排依次为 MDL、MS2CANet、S2ENet、FusAtNet 和 CrossHL，下排依次为 HCTNet、DSHFNet、MIViT、SHNet 和 MoEFI。不同颜色表示不同地物类别。*
+
+## Citation
+
+If you use **VPRef**, its data, or the accompanying implementations, please cite:
+
+```bibtex
+@article{liu2026multimodal,
+  title={Multimodal feature interaction for remote sensing data land cover classification},
+  author={Liu, Quanwei and Huang, Tao and Dong, Yanni and Xiang, Wei},
+  journal={Neurocomputing},
+  pages={135593},
+  year={2026},
+  publisher={Elsevier}
+}
+```
+
+
+## Friend Links
+
+- [**PatchwiseClsFra**](https://github.com/quanweiliu/PatchwiseClsFra): an open-source implementation for HSI classification and HSI, SAR, LiDAR fusion Classification.
+

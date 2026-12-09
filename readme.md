@@ -182,3 +182,27 @@ OA is the reported accuracy, and AA is macro recall:
 ![Houston 2013 scene and classification maps from comparison methods and MoEFI](visulization/H3.png)
 
 *Figure 2. Qualitative comparison on Houston 2013. The left panel shows the reference scene and the selected region. Classification maps are arranged left to right: MDL, MS2CANet, S2ENet, FusAtNet, and CrossHL in the top row; HCTNet, DSHFNet, MIViT, SHNet, and MoEFI in the bottom row. Colors indicate land-cover classes.*
+
+
+## Citation
+
+If you use **VPRef**, its data, or the accompanying implementations, please cite:
+
+```bibtex
+@article{liu2026multimodal,
+  title={Multimodal feature interaction for remote sensing data land cover classification},
+  author={Liu, Quanwei and Huang, Tao and Dong, Yanni and Xiang, Wei},
+  journal={Neurocomputing},
+  pages={135593},
+  year={2026},
+  publisher={Elsevier}
+}
+```
+
+
+## Friend Links
+
+- [**PatchwiseClsFra**](https://github.com/quanweiliu/PatchwiseClsFra): an open-source implementation for HSI classification and HSI, SAR, LiDAR fusion Classification.
+
+
+
