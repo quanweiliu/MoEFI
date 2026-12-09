@@ -203,6 +203,6 @@ If you use **VPRef**, its data, or the accompanying implementations, please cite
 ## Friend Links
 
 - [**PatchwiseClsFra**](https://github.com/quanweiliu/PatchwiseClsFra): an open-source implementation for HSI classification and HSI, SAR, LiDAR fusion Classification.
-
+- [**TilewiseSegFra**](https://github.com/quanweiliu/TilewiseSegFra): an open-source implementation for multimodal semantic segmentation.
 
 
